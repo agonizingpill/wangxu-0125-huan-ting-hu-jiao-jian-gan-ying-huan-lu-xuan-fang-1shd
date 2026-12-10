@@ -40,3 +40,17 @@ python3 -m app call find-hearing-rooms --body '{"building": "南塔", "people": 
 ```
 
 确认数据的在线传播时，查询 `inspect-recommendation` 可读取持久化回执。
+
+## 迁址核验派工（wangxu-0125）
+
+座位数修改不再隐藏原地环路；`roster` 提供 64 环路级别的毫秒级整份在用名册；
+`move-room` / `verify-room` / `plan-verification` / `dispatch-verification` /
+`inspect-dispatch` / `room-status` 覆盖东楼迁址、按班次容量派工、新址核验门控
+与回执幂等重试。完整叙事回放与自检：
+
+```sh
+python3 -m app scenario
+python3 -m pytest tests/test_wangxu_0125.py -q
+```
+
+详见 [东楼迁址 · 新址核验 · 按环路号派工](docs/migration-dispatch.md)。

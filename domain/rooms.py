@@ -51,7 +51,16 @@ def apply(conn, body, role):
         **outcome,
     }
     save(conn, reference, observed + 1, 0, source, observed or None, record)
+    _invalidate_roster(conn)
     return dict(current(conn, reference))
+
+
+def _invalidate_roster(conn):
+    try:
+        from domain import roster
+        roster.invalidate(conn)
+    except ImportError:
+        pass
 
 
 def save(conn, reference, revision, withdrawn, source, prior, record):
@@ -102,6 +111,7 @@ def withdraw(conn, body, role):
     if old["withdrawn"]:
         return {"ref": reference, "revision": expect, "status": "withdrawn"}
     save(conn, reference, expect + 1, 1, reason, expect, old)
+    _invalidate_roster(conn)
     return {"ref": reference, "revision": expect + 1, "status": "withdrawn"}
 
 

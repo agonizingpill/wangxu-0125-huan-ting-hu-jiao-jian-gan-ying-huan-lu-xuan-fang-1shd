@@ -26,8 +26,11 @@ def read_live(conn, reference):
     row = current(conn, reference)
     if row is None or row["withdrawn"]:
         return None
-    rooms = rooms_module.read_live(conn, row["rooms_ref"])
-    if rooms is None or rooms["revision"] != row["rooms_revision"]:
+    # 环路登记时钉住的 rooms_revision 只用于溯源；呼叫间改座位数会产生新的
+    # 房间修订，但原地未动的环路仍属于同一间房。只要房间引用当前仍有效（未撤回），
+    # 环路就在用名册中。房间被撤回时 current 行为 withdrawn=1，这里随之隐藏。
+    room = rooms_module.current(conn, row["rooms_ref"])
+    if room is None or room["withdrawn"]:
         return None
     return dict(row)
 
@@ -58,7 +61,16 @@ def apply(conn, body, role):
         **outcome,
     }
     save(conn, reference, observed + 1, 0, source, observed or None, record)
+    _invalidate_roster(conn)
     return dict(current(conn, reference))
+
+
+def _invalidate_roster(conn):
+    try:
+        from domain import roster
+        roster.invalidate(conn)
+    except ImportError:
+        pass
 
 
 def save(conn, reference, revision, withdrawn, source, prior, record):
@@ -112,6 +124,7 @@ def withdraw(conn, body, role):
     if old["withdrawn"]:
         return {"ref": reference, "revision": expect, "status": "withdrawn"}
     save(conn, reference, expect + 1, 1, reason, expect, old)
+    _invalidate_roster(conn)
     return {"ref": reference, "revision": expect + 1, "status": "withdrawn"}
 
 

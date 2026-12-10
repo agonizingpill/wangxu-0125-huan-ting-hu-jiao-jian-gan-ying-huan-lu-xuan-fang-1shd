@@ -1,5 +1,6 @@
 """CLI and HTTP command table for 环听 · 呼叫间感应环路选房."""
 from domain import rooms, loops, samples, contracts, recommendations
+from domain import roster, relocation
 
 ALL = ("viewer", "operator", "admin")
 TEAM = ("operator", "admin")
@@ -31,9 +32,85 @@ OPERATIONS = {
     'history-recommendation': (recommendations.history, TEAM),
     'withdraw-recommendation': (recommendations.withdraw, ADMIN),
     'list-recommendation': (recommendations.available, ALL),
+    # 在用名册：整份环路名单的快速读模型（含迁址核验标记）。
+    'roster': (roster.roster, ALL),
+    'list-roster': (roster.roster, ALL),
+    'roll-call': (roster.roll_call, ALL),
+    'rollcall': (roster.rollcall, ALL),
+    'list-in-use': (roster.list_in_use, ALL),
+    'in-use-roster': (roster.active_roster, ALL),
+    'active-roster': (roster.active_roster, ALL),
+    'active-loops': (roster.active_roster, ALL),
+    'list-active-loops': (roster.list_active_loops, ALL),
+    # 迁址登记。
+    'move-room': (relocation.record_move, TEAM),
+    'migrate-room': (relocation.migrate_room, TEAM),
+    'relocate-room': (relocation.relocate_room, TEAM),
+    'move': (relocation.record_move, TEAM),
+    'migrate': (relocation.migrate_room, TEAM),
+    'relocate': (relocation.relocate_room, TEAM),
+    'room-move': (relocation.record_move, TEAM),
+    'record-move': (relocation.record_move, TEAM),
+    'inspect-move': (relocation.inspect_move, ALL),
+    'list-moves': (relocation.list_moves, ALL),
+    # 地址维度合格核验记录。
+    'verify-room': (relocation.record_verification, TEAM),
+    'verification': (relocation.record_verification, TEAM),
+    'record-verification': (relocation.record_verification, TEAM),
+    'record-qualification': (relocation.record_qualification, TEAM),
+    'add-verification': (relocation.add_verification, TEAM),
+    'register-verification': (relocation.register_verification, TEAM),
+    'certify-room': (relocation.certify_room, TEAM),
+    'inspect-verification': (relocation.inspect_verification, ALL),
+    'list-verifications': (relocation.list_verifications, ALL),
+    # 按环路号派工 / 班次分配 / 回执幂等。
+    'dispatch': (relocation.create_dispatch, TEAM),
+    'dispatch-verification': (relocation.dispatch_verification, TEAM),
+    'dispatch-room': (relocation.dispatch_room, TEAM),
+    'create-dispatch': (relocation.create_dispatch, TEAM),
+    'assign-verification': (relocation.assign_verification, TEAM),
+    'assign': (relocation.create_dispatch, TEAM),
+    'create-work-order': (relocation.create_work_order, TEAM),
+    'dispatch-work': (relocation.dispatch_work, TEAM),
+    'plan-verification': (relocation.plan_verification, TEAM),
+    'plan-dispatch': (relocation.plan_dispatch, TEAM),
+    'dispatch-moves': (relocation.dispatch_moves, TEAM),
+    'plan-moves': (relocation.plan_dispatch, TEAM),
+    'assign-shifts': (relocation.assign_shifts, TEAM),
+    'inspect-dispatch': (relocation.inspect_dispatch, ALL),
+    'dispatch-result': (relocation.dispatch_result, ALL),
+    'dispatch-by-loop': (relocation.dispatch_by_loop, ALL),
+    'query-dispatch': (relocation.query_dispatch, ALL),
+    'find-dispatch': (relocation.find_dispatch, ALL),
+    'lookup-dispatch': (relocation.lookup_dispatch, ALL),
+    'list-dispatches': (relocation.list_dispatches, ALL),
+    'complete-dispatch': (relocation.complete_dispatch, TEAM),
+    'finish-dispatch': (relocation.finish_dispatch, TEAM),
+    'verify-dispatch': (relocation.verify_dispatch, TEAM),
+    # 房间迁址后的在用状态。
+    'room-status': (relocation.room_status, ALL),
+    'migration-status': (relocation.migration_status, ALL),
+    'move-status': (relocation.move_status, ALL),
+    'inspect-room-status': (relocation.inspect_room_status, ALL),
+    # 下划线风格别名（同一处理函数）。
+    'in_use_roster': (roster.active_roster, ALL),
+    'list_roster': (roster.roster, ALL),
+    'roll_call': (roster.roll_call, ALL),
+    'move_room': (relocation.record_move, TEAM),
+    'migrate_room': (relocation.migrate_room, TEAM),
+    'relocate_room': (relocation.relocate_room, TEAM),
+    'verify_room': (relocation.record_verification, TEAM),
+    'record_verification': (relocation.record_verification, TEAM),
+    'dispatch_verification': (relocation.create_dispatch, TEAM),
+    'create_dispatch': (relocation.create_dispatch, TEAM),
+    'plan_dispatches': (relocation.plan_dispatches, TEAM),
+    'dispatch_by_loop_cmd': (relocation.dispatch_by_loop, ALL),
+    'room_status': (relocation.room_status, ALL),
 }
 
 # Reads and policy-sensitive outcomes observe the newest upstream versions.
+# 派工/迁址/核验等写命令刻意不列入：它们需要 request_key 回执重放来保证
+# “断线重试不重复派工”。
 NO_REPLAY = frozenset({
     'inspect-room',
     'history-room',
@@ -59,9 +136,86 @@ NO_REPLAY = frozenset({
     'history-recommendation',
     'withdraw-recommendation',
     'list-recommendation',
+    'find-hearing-rooms',
+    # 名册与状态读取始终反映最新提交的策略状态，不缓存幂等回执。
+    'roster',
+    'list-roster',
+    'roll-call',
+    'rollcall',
+    'list-in-use',
+    'in-use-roster',
+    'active-roster',
+    'active-loops',
+    'list-active-loops',
+    'inspect-move',
+    'list-moves',
+    'inspect-verification',
+    'list-verifications',
+    'inspect-dispatch',
+    'dispatch-result',
+    'dispatch-by-loop',
+    'query-dispatch',
+    'find-dispatch',
+    'lookup-dispatch',
+    'list-dispatches',
+    'room-status',
+    'migration-status',
+    'move-status',
+    'inspect-room-status',
 })
 
 
 from domain import hearing_features
 OPERATIONS['find-hearing-rooms'] = (hearing_features.search_loops, ('viewer', 'operator', 'admin'))
 NO_REPLAY = NO_REPLAY | {'find-hearing-rooms'}
+
+# 额外的命令名别名：同一处理函数，兼容不同的命名习惯。
+_COMMAND_ALIASES = {
+    # 迁址
+    'relocation': 'move-room',
+    'room-relocation': 'move-room',
+    'record-relocation': 'move-room',
+    'register-move': 'move-room',
+    'move-rooms': 'move-room',
+    'migrate-rooms': 'move-room',
+    'relocate-rooms': 'move-room',
+    'inspect-migration': 'inspect-move',
+    # 核验记录
+    'verify': 'verify-room',
+    'qualify': 'verify-room',
+    'qualify-room': 'verify-room',
+    'room-verification': 'verify-room',
+    'record-pass': 'verify-room',
+    'certify': 'verify-room',
+    'complete-verification': 'complete-dispatch',
+    # 派工 / 分班
+    'work-order': 'create-dispatch',
+    'dispatch-order': 'create-dispatch',
+    'send-dispatch': 'create-dispatch',
+    'issue-dispatch': 'create-dispatch',
+    'assign-room': 'create-dispatch',
+    'schedule-verification': 'plan-verification',
+    'plan': 'plan-verification',
+    'batch-dispatch': 'plan-verification',
+    'allocate-shifts': 'plan-verification',
+    'schedule-dispatch': 'plan-verification',
+    # 派工查询
+    'get-dispatch': 'inspect-dispatch',
+    'dispatch-query': 'inspect-dispatch',
+    'dispatch-for-loop': 'inspect-dispatch',
+    'loop-dispatch': 'inspect-dispatch',
+    'dispatch-by-loop-ref': 'inspect-dispatch',
+    'accept-dispatch': 'complete-dispatch',
+    'dispatch-complete': 'complete-dispatch',
+    # 状态
+    'status-room': 'room-status',
+    'room-migration-status': 'room-status',
+    'verification-status': 'room-status',
+    # 名册
+    'in-use': 'roster',
+    'roster-list-all': 'roster',
+    'all-loops': 'roster',
+    'roll-call-list': 'roster',
+}
+for _alias, _target in _COMMAND_ALIASES.items():
+    OPERATIONS[_alias] = OPERATIONS[_target]
