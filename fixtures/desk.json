@@ -1,0 +1,36 @@
+{
+  "rooms": {
+    "ref": "room-4",
+    "building": "南塔",
+    "seats": 8
+  },
+  "loops": {
+    "ref": "loop-4",
+    "room_key": "room-4",
+    "protocol": "IEC60118",
+    "signal": 92,
+    "rooms": "room-4"
+  },
+  "samples": {
+    "ref": "sample-4",
+    "loop_key": "loop-4",
+    "unit": "dB",
+    "value": 82,
+    "loops": "loop-4"
+  },
+  "contracts": {
+    "ref": "contract-v2",
+    "version": 2,
+    "unit": "dB",
+    "sample_key": "sample-4",
+    "samples": "sample-4"
+  },
+  "recommendations": {
+    "ref": "rec-4",
+    "contract_key": "contract-v2",
+    "room_key": "room-4",
+    "fallback": false,
+    "contracts": "contract-v2",
+    "rooms": "room-4"
+  }
+}
